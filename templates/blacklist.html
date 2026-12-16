@@ -20,7 +20,7 @@
         <p><strong>Email:</strong> {{ user.email }}</p>
         <p><strong>Bannato il:</strong> {{ blacklist_entry.removed_at.strftime('%d/%m/%Y %H:%M') }}</p>
         
-        <button type="button" class="btn btn-success" onclick="showUnbanPopup('{{ user.id }}', '{{ user.username }}')">
+        <button type="button" class="btn btn-success" onclick='showUnbanPopup({{ user.id }}, {{ user.username|tojson }})'>
           ✓ Sbanna
         </button>
       </div>

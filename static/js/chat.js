@@ -58,6 +58,10 @@
     if (unreadCount > 0) chatBadge.textContent = unreadCount;
   }
 
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
   function getUserColor(username) {
     return memberColors[username] || '#333';
   }
@@ -70,7 +74,7 @@
         messages.forEach(m => {
           const color = getUserColor(m.user);
           const time = new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-          chatMessages.innerHTML += '<div style="background:#f5f5f5;padding:8px;margin:5px;border-radius:8px;border-left:3px solid '+color+';"><strong style="color:'+color+';">'+m.user+'</strong>: '+m.message+'<span style="font-size:0.8em;color:#999;margin-left:8px;">'+time+'</span></div>';
+          chatMessages.innerHTML += '<div style="background:#f5f5f5;padding:8px;margin:5px;border-radius:8px;border-left:3px solid '+color+';"><strong style="color:'+color+';">'+escapeHtml(m.user)+'</strong>: '+escapeHtml(m.message)+'<span style="font-size:0.8em;color:#999;margin-left:8px;">'+time+'</span></div>';
         });
         if (messages.length > 0) lastSeenMessageId = messages[messages.length - 1].id;
         unreadCount = 0;

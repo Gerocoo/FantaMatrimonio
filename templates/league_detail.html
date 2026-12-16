@@ -884,6 +884,10 @@ function closeChat() {
   chatFloat.style.display = "none";
 }
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
 function getUserColor(username) {
   return memberColors[username] || '#333333';
 }
@@ -895,7 +899,7 @@ function loadMessages() {
       chatMessages.innerHTML = '';
       messages.forEach(m => {
         const userColor = getUserColor(m.user);
-        let content = '<strong style="color: ' + userColor + ';">' + m.user + '</strong>: <span style="color: #222;">' + m.message + '</span>';
+        let content = '<strong style="color: ' + userColor + ';">' + escapeHtml(m.user) + '</strong>: <span style="color: #222;">' + escapeHtml(m.message) + '</span>';
         
         chatMessages.innerHTML += '<div style="background:#f5f5f5;padding:8px;margin:5px;border-radius:8px;border-left: 3px solid ' + userColor + ';">' +
           content +

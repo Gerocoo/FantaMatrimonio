@@ -102,6 +102,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if(chatFloat) chatFloat.style.display = "none";
     }
 
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
     function getUserColor(username) {
         return memberColors[username] || '#333333';
     }
@@ -111,16 +115,16 @@ document.addEventListener('DOMContentLoaded', () => {
         chatMessages.innerHTML = '';
         messages.forEach(m => {
             const userColor = getUserColor(m.user);
-            let content = `<strong style="color: ${userColor};">${m.user}</strong>: <span style="color: #222;">${m.message || ''}</span>`;
+            let content = `<strong style="color: ${userColor};">${escapeHtml(m.user)}</strong>: <span style="color: #222;">${escapeHtml(m.message)}</span>`;
             if (m.attachments && m.attachments.length > 0) {
                 content += '<div class="attachments">';
                 m.attachments.forEach(att => {
                     if (att.type.startsWith('image')) {
-                        content += `<img src="${att.url}" style="max-width:200px;border-radius:8px;margin-top:5px;">`;
+                        content += `<img src="${escapeHtml(att.url)}" style="max-width:200px;border-radius:8px;margin-top:5px;">`;
                     } else if (att.type.startsWith('audio')) {
-                        content += `<audio controls style="margin-top:5px;"><source src="${att.url}"></audio>`;
+                        content += `<audio controls style="margin-top:5px;"><source src="${escapeHtml(att.url)}"></audio>`;
                     } else {
-                        content += `<a href="${att.url}" download style="display:block;margin-top:5px;">📎 ${att.name}</a>`;
+                        content += `<a href="${escapeHtml(att.url)}" download style="display:block;margin-top:5px;">📎 ${escapeHtml(att.name)}</a>`;
                     }
                 });
                 content += '</div>';
