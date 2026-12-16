@@ -1,5 +1,9 @@
 from dotenv import load_dotenv
 import os
+import re
+import urllib.parse
+import urllib.request
+from markupsafe import escape
 from flask import Flask, render_template, redirect, url_for, request, session, flash, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text
@@ -30,6 +34,45 @@ from py_vapid import Vapid
 from pywebpush import webpush, WebPushException
 import json
 load_dotenv()
+
+TURNSTILE_SITE_KEY = os.getenv('TURNSTILE_SITE_KEY')
+TURNSTILE_SECRET_KEY = os.getenv('TURNSTILE_SECRET_KEY')
+TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+
+# Solo lettere (anche accentate), numeri, spazi, _ - e apostrofo:
+# niente punti, "/" o ":" per impedire link nelle email
+USERNAME_RE = re.compile(r"^[\w \-'’]{2,30}$")
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-']+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$")
+
+
+def is_valid_username(username):
+    return bool(USERNAME_RE.match(username))
+
+
+def is_valid_email(email):
+    return len(email) <= 120 and '..' not in email and bool(EMAIL_RE.match(email))
+
+
+def is_human():
+    """Verifica Turnstile + campo trappola. Se le chiavi mancano, blocca."""
+    if request.form.get('website'):
+        return False
+    token = request.form.get('cf-turnstile-response')
+    if not TURNSTILE_SECRET_KEY:
+        print("TURNSTILE_SECRET_KEY non configurata: richiesta bloccata", flush=True)
+        return False
+    if not token:
+        return False
+    data = urllib.parse.urlencode({
+        'secret': TURNSTILE_SECRET_KEY,
+        'response': token,
+    }).encode('utf-8')
+    try:
+        with urllib.request.urlopen(TURNSTILE_VERIFY_URL, data=data, timeout=10) as r:
+            return json.load(r).get('success') is True
+    except Exception as e:
+        print(f"Errore verifica Turnstile: {e}", flush=True)
+        return False
 
 
 VAPID_FILE = 'vapid_private.pem'
@@ -112,6 +155,11 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 @app.context_processor
 def inject_now():
     return {'now': datetime.utcnow()}
+
+
+@app.context_processor
+def inject_turnstile():
+    return {'turnstile_site_key': TURNSTILE_SITE_KEY}
 
 
 google_bp = make_google_blueprint(
@@ -576,7 +624,7 @@ def send_reset_password_email(user_email, username, reset_url):
             sender=Address(email="noreply@therealfantamatrimonio.it", name="FantaMatrimonio"),
             to=[Address(email=user_email)],
             subject="Reimposta la tua password - FantaMatrimonio",
-            html=reset_password_html_template.format(username=username, reset_url=reset_url),
+            html=reset_password_html_template.format(username=escape(username), reset_url=reset_url),
             category="password_reset"
         )
         client = MailtrapClient(token=os.getenv('MAILTRAP_TOKEN'))
@@ -1080,7 +1128,10 @@ def stop_voting():
 @app.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password():
     if request.method == "POST":
-    
+        if not is_human():
+            flash("Verifica anti-bot non superata. Riprova.", "danger")
+            return redirect(url_for('forgot_password'))
+
         username = request.form.get("username")
         email = request.form.get("email")
         user = User.query.filter_by(username=username, email=email).first()
@@ -1449,9 +1500,21 @@ confirmation_html_template = """
 def register():
     try:
         if request.method == "POST":
-            username = request.form.get("username")
-            email = request.form.get("email")
-            password = request.form.get("password")
+            if not is_human():
+                flash("Verifica anti-bot non superata. Riprova.", "danger")
+                return render_template("register.html")
+            username = request.form.get("username", "").strip()
+            email = request.form.get("email", "").strip()
+            password = request.form.get("password", "")
+            if not is_valid_username(username):
+                flash("Username non valido: da 2 a 30 caratteri tra lettere, numeri, spazi, _ - e apostrofo.", "danger")
+                return render_template("register.html")
+            if not is_valid_email(email):
+                flash("Indirizzo email non valido", "danger")
+                return render_template("register.html")
+            if not password:
+                flash("Inserisci una password", "danger")
+                return render_template("register.html")
             if User.query.filter_by(username=username).first():
                 flash("Username già esistente", "danger")
                 return render_template("register.html")
@@ -1475,7 +1538,7 @@ def register():
                 sender=Address(email="noreply@therealfantamatrimonio.it", name="FantaMatrimonio"),
                 to=[Address(email=email)],
                 subject="Conferma la tua email per FantaMatrimonio!",
-                html=confirmation_html_template.format(username=username, confirm_url=link),
+                html=confirmation_html_template.format(username=escape(username), confirm_url=link),
                 category="register"
             )
             client = MailtrapClient(token=os.getenv('MAILTRAP_TOKEN'))
@@ -1742,8 +1805,8 @@ def update_username():
     if 'user_id' not in session:
         flash("Effettua il login per continuare", "warning")
         return redirect(url_for('login'))
-    new_username = request.form.get('username')
-    if not new_username or len(new_username) > 120:
+    new_username = request.form.get('username', '').strip()
+    if not is_valid_username(new_username):
         flash("Nome utente non valido", "danger")
         return redirect(url_for('profilo'))
     existing = User.query.filter_by(username=new_username).first()
