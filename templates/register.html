@@ -13,7 +13,6 @@
   {% if turnstile_site_key %}
   <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}"></div>
   {% endif %}
-  <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px;" />
   <button type="submit">Registrati</button>
   <p>Hai già un account? <a href="{{ url_for('login') }}">Login</a></p>
 </form>

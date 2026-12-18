@@ -54,9 +54,7 @@ def is_valid_email(email):
 
 
 def is_human():
-    """Verifica Turnstile + campo trappola. Se le chiavi mancano, blocca."""
-    if request.form.get('website'):
-        return False
+    """Verifica Turnstile. Se le chiavi mancano, blocca."""
     token = request.form.get('cf-turnstile-response')
     if not TURNSTILE_SECRET_KEY:
         print("TURNSTILE_SECRET_KEY non configurata: richiesta bloccata", flush=True)
